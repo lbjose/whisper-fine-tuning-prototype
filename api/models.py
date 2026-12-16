@@ -7,15 +7,16 @@ improve API documentation, and provide strong typing for safer
 refactoring as the system evolves.
 """
 
-from typing import Dict, Any, Optional
-from pydantic import BaseModel
+from typing import Any, Dict, Literal, Optional
+
+from pydantic import BaseModel, Field
 
 
 class TrainRequest(BaseModel):
     """
     Request schema for initiating a training job.
     """
-    params: Dict[str, Any]
+    params: Dict[str, Any] = Field(min_length=1)
     trained_by: str | None = None
     notes: str | None = None
 
@@ -25,7 +26,9 @@ class StatusUpdate(BaseModel):
     Request schema for updating the status of a training job.
     """
     job_id: str
-    status: str
+    status: Literal["queued", "running", "completed", "failed"]
+    model_name: str = "unknown"
+    link: Optional[str] = None
     # progress: Optional[int] = None
     message: Optional[str] = None
 

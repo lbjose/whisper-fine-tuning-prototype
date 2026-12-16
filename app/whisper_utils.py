@@ -6,15 +6,15 @@ This module handles:
 - Audio resampling
 - Running transcription
 """
-import torch
-import numpy as np
 import librosa
+import numpy as np
 import streamlit as st
-
+import torch
 from transformers import WhisperForConditionalGeneration, WhisperProcessor
 
 MODEL_NAME = "openai/whisper-small"
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+MODEL_DTYPE = torch.float16 if DEVICE == "cuda" else torch.float32
 TARGET_SR = 16000
 
 
@@ -32,7 +32,7 @@ def load_whisper():
     """
     processor = WhisperProcessor.from_pretrained(MODEL_NAME)
     model = WhisperForConditionalGeneration.from_pretrained(
-        MODEL_NAME, torch_dtype=torch.float16
+        MODEL_NAME, torch_dtype=MODEL_DTYPE
     )
     model.to(DEVICE)
     model.eval()
@@ -83,7 +83,12 @@ def run_whisper(audio: np.ndarray, sr: int) -> str:
         return_tensors="pt"
     ).to(DEVICE)
 
-    inputs = {k: v.half() for k, v in inputs.items()}
+    inputs = {
+        key: value.to(device=DEVICE, dtype=MODEL_DTYPE)
+        if value.is_floating_point()
+        else value.to(DEVICE)
+        for key, value in inputs.items()
+    }
 
     with torch.no_grad():
         ids = model.generate(

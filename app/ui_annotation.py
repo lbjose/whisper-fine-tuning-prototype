@@ -6,12 +6,11 @@ and correcting pre-annotated speech transcripts, with optional
 on-demand Whisper inference to assist annotation.
 """
 
-import streamlit as st
 import soundfile as sf
+import streamlit as st
 
-
-from db import repository as repo
 from app.whisper_utils import run_whisper
+from db import repository as repo
 
 
 def render_dataset_annotation():

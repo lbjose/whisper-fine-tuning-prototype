@@ -10,5 +10,7 @@ Exported Routers:
     - status_router: Endpoints for retrieving and updating job status.
 """
 
-from .train import router as train_router
 from .status import router as status_router
+from .train import router as train_router
+
+__all__ = ["status_router", "train_router"]

@@ -6,9 +6,11 @@ running Whisper inference on demand, and saving corrected transcripts
 for future training and analysis.
 """
 
-import streamlit as st
-import soundfile as sf
 from pathlib import Path
+from uuid import uuid4
+
+import soundfile as sf
+import streamlit as st
 
 from app.whisper_utils import run_whisper
 from db import repository as repo
@@ -52,7 +54,8 @@ def render_live_tab():
     save_dir = Path("data/raw/self_recorded")
     save_dir.mkdir(parents=True, exist_ok=True)
 
-    audio_path = save_dir / uploaded_file.name
+    safe_name = Path(uploaded_file.name).name
+    audio_path = save_dir / f"{uuid4().hex}_{safe_name}"
     with open(audio_path, "wb") as f:
         f.write(uploaded_file.getbuffer())
 

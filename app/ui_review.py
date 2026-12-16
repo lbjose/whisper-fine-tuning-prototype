@@ -4,8 +4,9 @@ Annotation review UI.
 Provides a read-only view of recently approved annotations
 to support data inspection, quality checks, and demos.
 """
-import streamlit as st
 import soundfile as sf
+import streamlit as st
+
 from db import repository as repo
 
 

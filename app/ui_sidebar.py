@@ -6,12 +6,15 @@ project information, annotation progress, and controls to
 queue model training runs via an external orchestrator.
 """
 import json
-import streamlit as st
+import os
+
 import requests
+import streamlit as st
 
 from db import repository as repo
 
 MIN_SAMPLES = 1
+API_BASE_URL = os.getenv("API_BASE_URL", "http://localhost:8000")
 
 
 def render_sidebar():
@@ -101,7 +104,7 @@ def render_sidebar():
                 }
                 try:
                     response = requests.request(
-                        "POST", "http://localhost:8000/train",
+                        "POST", f"{API_BASE_URL}/train",
                         headers=headers,
                         data=payload,
                         timeout=60

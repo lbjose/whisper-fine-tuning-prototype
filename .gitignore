@@ -1,0 +1,59 @@
+__pycache__/
+*.db
+
+# ----------------------
+# Python
+# ----------------------
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual environments
+env/
+venv/
+.venv/
+
+# ----------------------
+# Data & Databases
+# ----------------------
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# ----------------------
+# ML / Experiments
+# ----------------------
+mlruns/
+checkpoints/
+models/
+artifacts/
+training/output/
+output.wav
+test.wav
+
+# ----------------------
+# Jupyter
+# ----------------------
+.ipynb_checkpoints/
+
+# ----------------------
+# OS / IDE
+# ----------------------
+.DS_Store
+.vscode/
+.idea/
+
+# ----------------------
+# Logs
+# ----------------------
+*.log
+
+# ----------------------
+# Secrets
+# ----------------------
+.env
+
+# Local scratch notes
+/notes

@@ -11,6 +11,7 @@ import uuid
 
 # from datetime import datetime, timezone
 from fastapi import APIRouter
+
 from api.models import TrainRequest, TrainResponse
 from broker.queue import push_trigger
 from db.repository import get_connection

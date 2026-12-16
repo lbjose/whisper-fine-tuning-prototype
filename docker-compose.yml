@@ -1,0 +1,174 @@
+services:
+  # ==================== Redis Job Queue ====================
+  redis:
+    image: redis:7-alpine
+    container_name: whisper-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - whisper-network
+    restart: unless-stopped
+
+  # ==================== SQLite Database (via shared volume) ====================
+  # Note: SQLite runs locally via volume mounting, no separate container needed
+  # Database initialized on first Streamlit/API startup via db/init_db.py
+
+  # ==================== MLflow Experiment Tracking ====================
+  mlflow:
+    image: whisper-finetuning:local
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: whisper-mlflow
+    working_dir: /mlflow
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow_data:/mlflow
+    command: >
+      mlflow server
+      --host 0.0.0.0
+      --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --default-artifact-root /mlflow/artifacts
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 5m
+    networks:
+      - whisper-network
+    restart: unless-stopped
+
+  # ==================== FastAPI Control Plane ====================
+  fastapi:
+    image: whisper-finetuning:local
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: whisper-api
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./:/app
+      - sqlite_data:/app/runtime
+      - training_output:/app/training/output
+      - mlflow_data:/app/mlruns
+    environment:
+      PYTHONUNBUFFERED: 1
+      REDIS_URL: redis://redis:6379
+      DATABASE_PATH: /app/runtime/annotations.db
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    command: ["bash", "-c", "python db/init_db.py && uvicorn api.main:app --host 0.0.0.0 --port 8000"]
+    depends_on:
+      redis:
+        condition: service_healthy
+      mlflow:
+        condition: service_healthy
+    networks:
+      - whisper-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ==================== Streamlit UI ====================
+  streamlit:
+    image: whisper-finetuning:local
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: whisper-ui
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./:/app
+      - sqlite_data:/app/runtime
+      - training_output:/app/training/output
+      - mlflow_data:/app/mlruns
+    environment:
+      PYTHONUNBUFFERED: 1
+      REDIS_URL: redis://redis:6379
+      DATABASE_PATH: /app/runtime/annotations.db
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      API_BASE_URL: http://fastapi:8000
+    command: ["bash", "-c", "python db/init_db.py && streamlit run app/app.py --server.port=8501 --server.address=0.0.0.0"]
+    depends_on:
+      redis:
+        condition: service_healthy
+      fastapi:
+        condition: service_healthy
+    networks:
+      - whisper-network
+    restart: unless-stopped
+
+  # ==================== Training Worker(s) ====================
+  # Single worker - scale by uncommenting additional replicas below
+  training-worker:
+    image: whisper-finetuning:local
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    volumes:
+      - ./:/app
+      - sqlite_data:/app/runtime
+      - training_output:/app/training/output
+      - mlflow_data:/app/mlruns
+    environment:
+      PYTHONUNBUFFERED: 1
+      REDIS_URL: redis://redis:6379
+      DATABASE_PATH: /app/runtime/annotations.db
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      API_BASE_URL: http://fastapi:8000
+      WORKER_ID: worker-1
+    command: python training/train_lora.py
+    depends_on:
+      redis:
+        condition: service_healthy
+      fastapi:
+        condition: service_healthy
+    networks:
+      - whisper-network
+    restart: unless-stopped
+    # CPU-safe by default. Use docker-compose.gpu.yml to reserve a GPU.
+
+  # ==================== Optional: Additional Training Workers ====================
+  # Uncomment to run multiple workers in parallel for better throughput
+  # training-worker-2:
+  #   extends: training-worker
+  #   container_name: whisper-training-worker-2
+  #   environment:
+  #     WORKER_ID: worker-2
+
+  # training-worker-3:
+  #   extends: training-worker
+  #   container_name: whisper-training-worker-3
+  #   environment:
+  #     WORKER_ID: worker-3
+
+# ==================== Networks ====================
+networks:
+  whisper-network:
+    driver: bridge
+
+# ==================== Volumes ====================
+volumes:
+  redis_data:
+    driver: local
+  sqlite_data:
+    driver: local
+  training_output:
+    driver: local
+  mlflow_data:
+    driver: local

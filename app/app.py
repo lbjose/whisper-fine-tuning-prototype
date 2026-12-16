@@ -6,16 +6,17 @@ This module configures the Streamlit page and renders the primary UI tabs:
 - Live Transcription
 - Review Annotations
 """
-from pathlib import Path
 import sys
+from pathlib import Path
+
 import streamlit as st
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.ui_annotation import render_dataset_annotation
-from app.ui_sidebar import render_sidebar
 from app.ui_live import render_live_tab
 from app.ui_review import render_review_tab
-
+from app.ui_sidebar import render_sidebar
 
 st.set_page_config(
     page_title="Whisper Annotation Tool",

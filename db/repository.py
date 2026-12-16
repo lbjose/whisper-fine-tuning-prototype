@@ -10,13 +10,16 @@ Design goals:
 - Easy to swap SQLite for another DB later
 """
 
-import sqlite3
 import json
-from pathlib import Path
+import os
+import sqlite3
 from datetime import datetime
-from typing import Optional, Tuple, Dict, Any
+from pathlib import Path
+from typing import Any, Dict, Optional, Tuple
 
-DB_PATH = Path(__file__).resolve().parent / "annotations.db"
+DB_PATH = Path(
+    os.getenv("DATABASE_PATH", Path(__file__).resolve().parent / "annotations.db")
+)
 
 
 def get_connection():

@@ -16,9 +16,16 @@ Routers:
 """
 
 from fastapi import FastAPI
-from api.routes import train_router, status_router
+
+from api.routes import status_router, train_router
 
 app = FastAPI(title="Training Control Plane API")
 
 app.include_router(train_router)
 app.include_router(status_router)
+
+
+@app.get("/health", tags=["health"])
+def health_check():
+    """Lightweight liveness endpoint for local and container checks."""
+    return {"status": "ok"}

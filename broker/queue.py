@@ -14,7 +14,6 @@ from typing import Dict
 
 from broker.redis_client import redis_client
 
-
 QUEUE_NAME = "training_triggers"
 
 

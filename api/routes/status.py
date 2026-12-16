@@ -7,12 +7,18 @@ orchestration services and UI dashboards to monitor job progress.
 """
 
 import json
+import logging
+import os
+from datetime import datetime
 
+import requests
 from fastapi import APIRouter, HTTPException
-from api.models import StatusUpdate, JobStatusResponse
+
+from api.models import JobStatusResponse, StatusUpdate
 from db.repository import get_connection
 
 router = APIRouter(prefix="/status", tags=["status"])
+logger = logging.getLogger(__name__)
 
 
 @router.get("/{job_id}", response_model=JobStatusResponse)
@@ -66,6 +72,17 @@ def get_status(job_id: str):
     }
 
 
+def notify_slack(msg: str) -> None:
+    """Send an optional notification without blocking status updates."""
+    webhook_url = os.getenv("SLACK_WEBHOOK_URL")
+    if not webhook_url:
+        return
+    try:
+        response = requests.post(webhook_url, json={"text": msg}, timeout=5)
+        response.raise_for_status()
+    except requests.RequestException:
+        logger.exception("Slack notification failed")
+
 
 @router.post("/update")
 def update_status(update: StatusUpdate):
@@ -117,6 +134,7 @@ def update_status(update: StatusUpdate):
     if update.status in ["completed", "failed"]:
         fields.append("finished_at = datetime('now')")
 
+
     if update.message:
         fields.append("notes = ?")
         values.append(update.message)
@@ -127,4 +145,12 @@ def update_status(update: StatusUpdate):
     cur.execute(query, tuple(values))
     conn.commit()
     conn.close()
+    notify_slack(
+        f"🚀 *Model Training*\n"
+        f"Job ID: `{update.job_id}`\n"
+        f"Model Name: `{update.model_name}`\n"
+        f"Status: `{update.status.title()}`\n"
+        f"Started at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
+        f"\nRun: {update.link or 'not available'}"
+    )
     return {"update": True}
